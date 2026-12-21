@@ -223,7 +223,10 @@ function onBossDeath(run, e) {
     sfx('win'); music(null);
     for (const o of run.enemies) if (o.hp > 0) { o.noReward = true; burst(run, o.x, o.y - o.size * 0.3, 6, ['#ffe9a0', '#fff'], 140, 0.6); o.hp = 0; }
     run.eshots.length = 0;
-  } else if (!run.boss) music('run');
+  } else {
+    run.dir.recover = Math.max(run.dir.recover, run.time + DIRECTOR.breather); // post-boss breather before the horde ramps back
+    if (!run.boss) music('run');
+  }
 }
 
 export function damagePlayer(run, dmg) {
@@ -313,11 +316,11 @@ function ringPos(run, extra = 0) {
 export function spawnEnemy(run, type, o = {}) {
   if (run.enemies.length >= CAPS.enemies && !o.force) return null;
   const d = ENEMIES[type], pos = o.x != null ? o : ringPos(run);
-  const hpMul = (1 + DIRECTOR.hpPerMin * run.time / 60) * (o.elite ? 3 : 1);
+  const m = run.time / 60, hpMul = (1 + DIRECTOR.hpPerMin * m + DIRECTOR.hpPerMin2 * m * m) * (o.elite ? 3 : 1);
   const s = o.elite ? 1.4 : 1;
   const e = {
     type, def: d, ai: d.ai, x: pos.x, y: pos.y, hp: d.hp * hpMul, maxhp: d.hp * hpMul, r: d.r * s, size: d.size * s,
-    dmg: d.dmg * (o.elite ? 1.3 : 1) * (1 + 0.04 * run.time / 60), spd: d.spd * (o.elite ? 1.05 : 1), xp: d.xp * (o.elite ? 4 : 1), mass: d.mass * (o.elite ? 2 : 1),
+    dmg: d.dmg * (o.elite ? 1.3 : 1) * (1 + DIRECTOR.dmgPerMin * m), spd: d.spd * (o.elite ? 1.05 : 1), xp: d.xp * (o.elite ? 4 : 1), mass: d.mass * (o.elite ? 2 : 1),
     elite: !!o.elite, boss: !!d.boss, final: !!d.final, flash: 0, inv: 0, kvx: 0, kvy: 0, ph: Math.random() * TAU,
     cd: rand(1, 2.5), cd2: 6, st: 0, mode: 'chase', atk: 0, face: 1, tele: null, _q: 0, swarm: o.swarm || null,
   };
@@ -396,7 +399,7 @@ function director(run, dt) {
   }
   let target = targetAlive(T);
   if (d.finalSpawned) target = Math.min(target, DIRECTOR.finalTrim);
-  else target = Math.min(target, DIRECTOR.bossTrim + Math.max(0, T - d.recover) * 5); // sawtooth: dip at boss, ramp back
+  else target = Math.min(target, DIRECTOR.bossTrim + Math.max(0, T - d.recover) * DIRECTOR.ramp); // sawtooth: dip at boss, ramp back
   let alive = 0;
   for (const e of run.enemies) if (!e.boss && !e.swarm) alive++;
   if (alive < target) {
@@ -407,10 +410,16 @@ function director(run, dt) {
 
 // ---------------------------------------------------------------- enemy AI
 function shootAt(run, e, a, sp, o = {}) {
-  if (run.eshots.length > 500) return;
+  if (run.eshots.length > (e.final ? 120 : 500)) return; // final boss: cap bullets on screen so patterns stay readable
   run.eshots.push({ x: e.x, y: e.y - e.size * 0.35, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: o.life || 5, r: o.r || 9, dmg: o.dmg || e.dmg * 0.6, k: o.k || 'dark' });
 }
-function ring(run, e, n, sp, off = 0, o) { for (let i = 0; i < n; i++) shootAt(run, e, off + i / n * TAU, sp, o); }
+function ring(run, e, n, sp, off = 0, o) {
+  for (let i = 0; i < n; i++) {
+    const a = off + i / n * TAU;
+    if (o && o.gap != null && Math.abs(Math.atan2(Math.sin(a - o.gap), Math.cos(a - o.gap))) < 0.42) continue; // safe lane
+    shootAt(run, e, a, sp, o);
+  }
+}
 function summon(run, e, types, n, R = 90) {
   for (let i = 0; i < n; i++) {
     const a = i / n * TAU + e.ph;
@@ -483,16 +492,17 @@ function eclipseAI(run, e, dt, dx, dy, d) {
       if (e.st <= 0) {
         e.mode = ECLIPSE_MODES[(e.mi = ((e.mi ?? -1) + 1) % ECLIPSE_MODES.length)];
         e.st = e.mode === 'spiral' ? (p2 ? 3.6 : 3) : e.mode === 'dash' ? 0 : e.mode === 'summon' ? 0.9 : 1.2;
-        e.dashes = p2 ? 3 : 1; e.fire = 0; e.sa = Math.atan2(dy, dx); e.done = false;
+        e.dashes = p2 ? 3 : 1; e.fire = 0; e.sa = Math.atan2(dy, dx); e.done = false; e.tick = 0;
+        if (e.mode === 'spiral') { e.st += 0.6; setTele(e, 'ring', 0.6, { r: e.r * 1.4 }); }
       }
       break;
     case 'spiral':
       vx *= 0.3; vy *= 0.3;
+      if (e.tele) { if (e.tele.t >= e.tele.max) e.tele = null; break; }
       if ((e.fire -= dt) <= 0) {
         e.fire = p2 ? 0.1 : 0.12;
         const arms = p2 ? 3 : 2;
-        for (let i = 0; i < arms; i++) shootAt(run, e, e.sa + i / arms * TAU, 140, { k: 'spiral', r: 8, life: 3.5 });
-        if (p2 && (e.alt = !e.alt)) shootAt(run, e, -e.sa * 1.3, 110, { k: 'spiral', r: 8, life: 3.5 });
+        if (!p2 || e.tick++ % 7 < 5) for (let i = 0; i < arms; i++) shootAt(run, e, e.sa + i / arms * TAU, 140, { k: 'spiral', r: 8, life: 3.5 }); // p2: gaps in the arms
         e.sa += 0.31; e.atk = 0.2;
       }
       if (e.st <= 0) { e.mode = 'idle'; e.st = p2 ? 0.6 : 1; }
@@ -503,7 +513,7 @@ function eclipseAI(run, e, dt, dx, dy, d) {
       else if (e.dashT > 0) {
         vx = Math.cos(e.la) * 700; vy = Math.sin(e.la) * 700;
         if (Math.random() < 0.5) burst(run, e.x, e.y - 40, 2, ['#c46aff', '#2a1a3a'], 60, 0.6);
-        if ((e.dashT -= dt) <= 0) { e.dashT = 0; if (--e.dashes <= 0) { e.mode = 'idle'; e.st = p2 ? 0.5 : 1; if (p2) ring(run, e, 18, 150, 0); } }
+        if ((e.dashT -= dt) <= 0) { e.dashT = 0; if (--e.dashes <= 0) { e.mode = 'idle'; e.st = p2 ? 0.5 : 1; if (p2) ring(run, e, 16, 150, 0, { gap: Math.atan2(dy, dx) + 0.7 }); } }
       }
       break;
     case 'summon':
@@ -524,8 +534,9 @@ function eclipseAI(run, e, dt, dx, dy, d) {
       if (!e.tele && !e.done) setTele(e, 'ring', 0.6, { r: e.r * 1.8 });
       if (e.tele && e.tele.t >= e.tele.max) {
         e.tele = null; e.done = true;
-        ring(run, e, 24, 170, e.ph, { life: 4 }); ring(run, e, 24, 120, e.ph + 0.13, { life: 4 });
-        if (p2) ring(run, e, 24, 85, e.ph + 0.06, { life: 4 });
+        const gap = Math.atan2(dy, dx) + (Math.random() < 0.5 ? -1 : 1) * 0.7; // one shared lane beside the player's line: sidestep into it
+        ring(run, e, 24, 170, e.ph, { life: 4, gap }); ring(run, e, 24, 120, e.ph + 0.13, { life: 4, gap });
+        if (p2) ring(run, e, 24, 85, e.ph + 0.06, { life: 4, gap });
         addShake(run, 4, 0.2);
       }
       if (e.done && e.st <= 0) { e.mode = 'idle'; e.st = p2 ? 0.6 : 1; }
