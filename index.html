@@ -2,15 +2,42 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ember Grove</title>
+<meta name="description" content="밤의 숲에서 등불 하나로 새벽까지 버텨내는 픽셀 서바이벌 액션. 무기를 모으고 진화시켜 끝없이 몰려드는 그림자를 물리치세요. 브라우저에서 바로 플레이.">
+<meta name="theme-color" content="#0b0a12">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ember Grove">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ember Grove">
+<meta property="og:title" content="Ember Grove">
+<meta property="og:description" content="등불 하나로 새벽까지. 몰려드는 그림자를 물리치는 픽셀 서바이벌 액션. 설치 없이 브라우저에서 바로.">
+<meta property="og:url" content="https://junseung0526.github.io/ember-grove/">
+<meta property="og:image" content="https://junseung0526.github.io/ember-grove/docs/play.jpg">
+<meta property="og:image:alt" content="등불을 든 주인공이 밤의 숲에서 몰려드는 적들과 싸우는 장면">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ember Grove">
+<meta name="twitter:description" content="등불 하나로 새벽까지. 브라우저에서 바로 즐기는 픽셀 서바이벌 액션.">
+<meta name="twitter:image" content="https://junseung0526.github.io/ember-grove/docs/play.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="preload" href="assets/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts/galmuri.css">
 <style>
-  html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden}
-  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+  :root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+  html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;outline:none}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<script src="game.js"></script>
+<canvas id="c" tabindex="0" aria-label="Ember Grove"></canvas>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
