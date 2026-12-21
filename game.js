@@ -122,7 +122,7 @@ function reset() {
 
 // ---------- helpers ----------
 const rand = (a, b) => a + Math.random() * (b - a);
-const an = (k, base) => ANIM[k] ? k : base; // animation if generated, else static sprite
+const an = (k, base) => ANIM[k] ? k : base; // animation sheet if present, otherwise the still sprite
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function burst(x, y, n, colors, spd = 160, life = 0.5) {
   for (let i = 0; i < n; i++) { const a = rand(0, 6.283), s = rand(spd * 0.3, spd);
