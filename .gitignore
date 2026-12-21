@@ -1,3 +1,7 @@
 raw/
 *.log
 .DS_Store
+
+# 로컬 작업용 스크립트
+*.sh
+*.tsv
